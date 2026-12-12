@@ -9,7 +9,7 @@
  * No raw SQL — only structured JSON context blocks.
  */
 
-import { createClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 /* ─── Types ─── */
 
@@ -62,21 +62,9 @@ export interface UserResearchContext {
     };
 }
 
-/* ─── Supabase Client (server-side, service role) ─── */
-
-function getSupabaseAdmin() {
-    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-
-    if (!url || !key) return null;
-    return createClient(url, key);
-}
-
 /* ─── Context Retrieval Functions ─── */
 
-async function fetchProjects(userId: string): Promise<ProjectContext[]> {
-    const supabase = getSupabaseAdmin();
-    if (!supabase) return [];
+async function fetchProjects(supabase: SupabaseClient, userId: string): Promise<ProjectContext[]> {
 
     try {
         const { data } = await supabase
@@ -97,9 +85,7 @@ async function fetchProjects(userId: string): Promise<ProjectContext[]> {
     }
 }
 
-async function fetchMolecules(userId: string): Promise<MoleculeContext[]> {
-    const supabase = getSupabaseAdmin();
-    if (!supabase) return [];
+async function fetchMolecules(supabase: SupabaseClient, userId: string): Promise<MoleculeContext[]> {
 
     try {
         const { data } = await supabase
@@ -122,9 +108,7 @@ async function fetchMolecules(userId: string): Promise<MoleculeContext[]> {
     }
 }
 
-async function fetchSimulations(userId: string): Promise<SimulationContext[]> {
-    const supabase = getSupabaseAdmin();
-    if (!supabase) return [];
+async function fetchSimulations(supabase: SupabaseClient, userId: string): Promise<SimulationContext[]> {
 
     try {
         const { data } = await supabase
@@ -154,9 +138,7 @@ async function fetchSimulations(userId: string): Promise<SimulationContext[]> {
     }
 }
 
-async function fetchPredictions(userId: string): Promise<PredictionContext[]> {
-    const supabase = getSupabaseAdmin();
-    if (!supabase) return [];
+async function fetchPredictions(supabase: SupabaseClient, userId: string): Promise<PredictionContext[]> {
 
     try {
         const { data } = await supabase
@@ -186,12 +168,12 @@ async function fetchPredictions(userId: string): Promise<PredictionContext[]> {
  * Retrieves all user-scoped research context from Supabase.
  * Returns structured JSON — never raw SQL.
  */
-export async function retrieveUserContext(userId: string): Promise<UserResearchContext> {
+export async function retrieveUserContext(supabase: SupabaseClient, userId: string): Promise<UserResearchContext> {
     const [projects, molecules, simulations, predictions] = await Promise.all([
-        fetchProjects(userId),
-        fetchMolecules(userId),
-        fetchSimulations(userId),
-        fetchPredictions(userId),
+        fetchProjects(supabase, userId),
+        fetchMolecules(supabase, userId),
+        fetchSimulations(supabase, userId),
+        fetchPredictions(supabase, userId),
     ]);
 
     return {

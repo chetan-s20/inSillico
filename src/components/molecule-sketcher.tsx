@@ -1,6 +1,9 @@
 "use client";
 
 import { useRef, useCallback, useEffect, useState } from "react";
+import type { Root } from "react-dom/client";
+import type { Ketcher } from "ketcher-core";
+import "ketcher-react/dist/index.css";
 
 interface MoleculeSketcherProps {
     onSmilesChange?: (smiles: string) => void;
@@ -12,10 +15,9 @@ export default function MoleculeSketcher({
     initialSmiles,
 }: MoleculeSketcherProps) {
     const containerRef = useRef<HTMLDivElement>(null);
-    const ketcherRef = useRef<any>(null);
+    const ketcherRef = useRef<Ketcher | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
-    const mountedRef = useRef(true);
 
     const extractSmiles = useCallback(async () => {
         if (!ketcherRef.current) return;
@@ -30,7 +32,8 @@ export default function MoleculeSketcher({
     }, [onSmilesChange]);
 
     useEffect(() => {
-        mountedRef.current = true;
+        let active = true;
+        let root: Root | undefined;
         let intervalId: ReturnType<typeof setInterval> | null = null;
 
         async function init() {
@@ -45,34 +48,21 @@ export default function MoleculeSketcher({
                     import("react"),
                 ]);
 
-                if (!mountedRef.current || !containerRef.current) return;
-
-                // Inject Ketcher CSS if not already loaded
-                if (!document.getElementById("ketcher-css")) {
-                    const link = document.createElement("link");
-                    link.id = "ketcher-css";
-                    link.rel = "stylesheet";
-                    link.href = "/_next/static/css/ketcher-react.css";
-                    // Fallback: try to load from node_modules via a blob URL
-                    try {
-                        // @ts-ignore
-                        const cssModule = await import("ketcher-react/dist/index.css");
-                        // If it works as a CSS module, great — otherwise we do nothing extra
-                    } catch {
-                        // CSS import failed — try inserting a blank style to avoid errors
-                    }
-                    document.head.appendChild(link);
-                }
+                if (!active || !containerRef.current) return;
 
                 const structServiceProvider = new ketcherStandalone.StandaloneStructServiceProvider();
 
-                const root = reactDom.createRoot(containerRef.current);
+                root = reactDom.createRoot(containerRef.current);
 
                 const EditorWrapper = () => {
                     return react.createElement(ketcherReact.Editor, {
                         staticResourcesUrl: "",
                         structServiceProvider,
-                        onInit: (ketcher: any) => {
+                        errorHandler: (message) => {
+                            if (active) setError(message);
+                        },
+                        onInit: (ketcher) => {
+                            if (!active) return;
                             ketcherRef.current = ketcher;
 
                             if (initialSmiles) {
@@ -80,19 +70,18 @@ export default function MoleculeSketcher({
                             }
 
                             // Poll for changes every 2s
-                            intervalId = setInterval(() => {
-                                if (mountedRef.current) extractSmiles();
-                            }, 2000);
+                            if (intervalId) clearInterval(intervalId);
+                            intervalId = setInterval(extractSmiles, 2000);
                         },
-                    } as any);
+                    });
                 };
 
                 root.render(react.createElement(EditorWrapper));
 
-                if (mountedRef.current) setLoading(false);
+                if (active) setLoading(false);
             } catch (err) {
                 console.error("Ketcher init error:", err);
-                if (mountedRef.current) {
+                if (active) {
                     setError("Failed to load molecule editor. You can still enter SMILES manually.");
                     setLoading(false);
                 }
@@ -102,8 +91,10 @@ export default function MoleculeSketcher({
         init();
 
         return () => {
-            mountedRef.current = false;
+            active = false;
             if (intervalId) clearInterval(intervalId);
+            ketcherRef.current = null;
+            if (root) queueMicrotask(() => root?.unmount());
         };
     }, [initialSmiles, extractSmiles]);
 

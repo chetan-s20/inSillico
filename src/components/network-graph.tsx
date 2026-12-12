@@ -86,8 +86,8 @@ function forceDirectedLayout(
             for (let j = i + 1; j < positioned.length; j++) {
                 const a = positioned[i];
                 const b = positioned[j];
-                let dx = a.x! - b.x!;
-                let dy = a.y! - b.y!;
+                const dx = a.x! - b.x!;
+                const dy = a.y! - b.y!;
                 const dist = Math.sqrt(dx * dx + dy * dy) || 1;
                 const force = (k * k) / dist;
                 const fx = (dx / dist) * force * alpha;
@@ -104,8 +104,8 @@ function forceDirectedLayout(
             const a = nodeMap.get(edge.source);
             const b = nodeMap.get(edge.target);
             if (!a || !b) continue;
-            let dx = b.x! - a.x!;
-            let dy = b.y! - a.y!;
+            const dx = b.x! - a.x!;
+            const dy = b.y! - a.y!;
             const dist = Math.sqrt(dx * dx + dy * dy) || 1;
             const force = (dist * dist) / k;
             const strength = edge.score || 0.5;

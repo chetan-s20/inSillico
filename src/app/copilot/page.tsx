@@ -367,7 +367,6 @@ export default function CopilotPage() {
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                     messages: allMessages,
-                    userId: user?.id,
                 }),
             });
 

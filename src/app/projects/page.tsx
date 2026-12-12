@@ -85,17 +85,22 @@ export default function ProjectsPage() {
 
         // Fetch molecules and simulations for each project
         const projIds = (projectsData || []).map(p => p.id);
+        if (projIds.length === 0) {
+            setProjects([]);
+            setLoading(false);
+            return;
+        }
 
         const [{ data: molecules }, { data: simulations }] = await Promise.all([
             supabase
                 .from("molecules")
                 .select("id, name, smiles, formula, molecular_weight, created_at, project_id")
-                .in("project_id", projIds.length > 0 ? projIds : ["__none__"])
+                .in("project_id", projIds)
                 .order("created_at", { ascending: false }),
             supabase
                 .from("simulations")
                 .select("id, status, created_at, project_id, molecule:molecules(name, smiles)")
-                .in("project_id", projIds.length > 0 ? projIds : ["__none__"])
+                .in("project_id", projIds)
                 .order("created_at", { ascending: false }),
         ]);
 

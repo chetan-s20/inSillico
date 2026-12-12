@@ -267,7 +267,7 @@ ${toolDescriptions}
         toolExecutor: (name: string, args: Record<string, unknown>) => Promise<string>
     ): Promise<{ response: GeminiResponse; toolResults: Array<{ name: string; result: string }> }> {
         const toolResults: Array<{ name: string; result: string }> = [];
-        let messages = [...options.messages];
+        const messages = [...options.messages];
 
         // Strip tools/tool_choice from options — we use prompt-based calling instead
         const cleanOptions: GeminiRequestOptions = {

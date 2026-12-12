@@ -84,9 +84,9 @@ function drawRoundedRect(
     opacity = 1
 ) {
     doc.setFillColor(fill[0], fill[1], fill[2]);
-    doc.setGState(new (doc as any).GState({ opacity }));
+    doc.setGState(doc.GState({ opacity }));
     doc.roundedRect(x, y, w, h, r, r, "F");
-    doc.setGState(new (doc as any).GState({ opacity: 1 }));
+    doc.setGState(doc.GState({ opacity: 1 }));
 }
 
 /* ═════════════════════════════════════════════════════════
@@ -265,7 +265,7 @@ export function generatePDFReport(data: ReportData): void {
             theme: "grid",
         });
 
-        y = (doc as any).lastAutoTable.finalY + 6;
+        y = ((doc as jsPDF & { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY ?? y) + 6;
     }
 
     /* ────── Section: Toxicity Screening ────── */

@@ -516,7 +516,6 @@ export default function VoiceAssistant() {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
                 messages: allMessages,
-                userId: user?.id,
                 voiceMode: true,
             }),
         });

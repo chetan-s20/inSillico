@@ -26,14 +26,32 @@ export interface ChartData {
 }
 
 /* ─── Load Plotly CDN ─── */
+let plotlyLoad: Promise<void> | undefined;
+
+function loadPlotly() {
+    if (window.Plotly) return Promise.resolve();
+    plotlyLoad ??= new Promise<void>((resolve, reject) => {
+        const script = document.createElement("script");
+        script.src = "https://cdn.plot.ly/plotly-2.35.0.min.js";
+        script.onload = () => resolve();
+        script.onerror = () => {
+            script.remove();
+            plotlyLoad = undefined;
+            reject(new Error("Failed to load Plotly"));
+        };
+        document.head.appendChild(script);
+    });
+    return plotlyLoad;
+}
+
 function usePlotly() {
     const [ready, setReady] = useState(false);
     useEffect(() => {
-        if (window.Plotly) { setReady(true); return; }
-        const s = document.createElement("script");
-        s.src = "https://cdn.plot.ly/plotly-2.35.0.min.js";
-        s.onload = () => setReady(true);
-        document.head.appendChild(s);
+        let active = true;
+        loadPlotly().then(() => {
+            if (active) setReady(true);
+        }).catch(console.error);
+        return () => { active = false; };
     }, []);
     return ready;
 }

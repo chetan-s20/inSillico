@@ -7,12 +7,12 @@ function isAbortError(error: unknown): boolean {
     return error instanceof DOMException && error.name === "AbortError";
 }
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
     // Fail open when auth env vars are not configured to avoid edge errors.
-    if (!supabaseUrl || !supabaseAnonKey) {
+    if (!supabaseUrl || !supabaseKey) {
         return NextResponse.next({ request });
     }
 
@@ -33,7 +33,7 @@ export async function middleware(request: NextRequest) {
 
     const supabase = createServerClient(
         supabaseUrl,
-        supabaseAnonKey,
+        supabaseKey,
         {
             cookies: {
                 getAll() {
@@ -51,7 +51,9 @@ export async function middleware(request: NextRequest) {
             },
             global: {
                 fetch: (input, init) => {
-                    const signal = init?.signal ?? timeoutController.signal;
+                    const signal = init?.signal
+                        ? AbortSignal.any([init.signal, timeoutController.signal])
+                        : timeoutController.signal;
                     return fetch(input, {
                         ...init,
                         signal,

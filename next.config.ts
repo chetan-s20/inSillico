@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
+import path from "node:path";
 
 const nextConfig: NextConfig = {
+  turbopack: { root: path.resolve(__dirname) },
   // ── Performance Optimizations ──
   experimental: {
     // Tree-shake heavy packages — only import what's actually used

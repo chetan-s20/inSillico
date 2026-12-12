@@ -126,7 +126,7 @@ function SimulationSetupInner() {
     const router = useRouter();
     const searchParams = useSearchParams();
     const moleculeId = searchParams.get("molecule");
-    const { user, profile, refreshProfile } = useAuth();
+    const { user, profile, loading: authLoading, refreshProfile } = useAuth();
     const supabase = createClient();
 
     const [molecule, setMolecule] = useState<{ id: string; name: string; smiles: string; formula?: string; molecular_weight?: number } | null>(null);
@@ -158,19 +158,25 @@ function SimulationSetupInner() {
     /* ── Fetch molecule data ── */
     const fetchMolecule = useCallback(async () => {
         if (!moleculeId) return;
-        const { data } = await supabase
+        const { data, error } = await supabase
             .from("molecules")
             .select("id, name, smiles, formula, molecular_weight")
             .eq("id", moleculeId)
             .single();
-        if (data) setMolecule(data);
+        if (error || !data) {
+            toast("Molecule not found", "error");
+            router.replace("/simulations");
+            return;
+        }
+        setMolecule(data);
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [moleculeId]);
+    }, [moleculeId, router]);
 
     useEffect(() => {
+        if (authLoading) return;
         if (!user) { router.push("/auth/login"); return; }
         fetchMolecule();
-    }, [user, router, fetchMolecule]);
+    }, [authLoading, user, router, fetchMolecule]);
 
     const toggleProperty = (key: string) => {
         haptic("selection");
@@ -186,7 +192,7 @@ function SimulationSetupInner() {
 
     /* ── Run simulation ── */
     const handleRun = async () => {
-        if (!molecule || !user) return;
+        if (!molecule || !user || selectedCount === 0 || phase !== "setup") return;
         if ((profile?.credits ?? 0) < estimatedCost) {
             haptic("error");
             toast("Insufficient credits!", "error");
@@ -252,71 +258,24 @@ function SimulationSetupInner() {
                 },
             };
 
+            const confidence = mlData.confidence ?? null;
+            const { data: savedRun, error } = await supabase
+                .rpc("save_completed_simulation", {
+                    p_simulation_id: crypto.randomUUID(),
+                    p_molecule_id: molecule.id,
+                    p_config: { properties: selectedProps, temperature, pressure, solvent },
+                    p_result: results,
+                    p_confidence: confidence,
+                    p_started_at: new Date(startTime).toISOString(),
+                })
+                .single<{ simulation_id: string; compute_cost: number; credits_remaining: number }>();
+
+            if (error || !savedRun) throw new Error(error?.message ?? "Failed to save simulation");
+
+            setResultsMeta({ ...savedRun, confidence_score: confidence });
+            setDrugLikenessData(mlData.drug_likeness ?? null);
             setSimulationResults(results);
-
-            // Store drug-likeness data from ML response
-            if (mlData.drug_likeness) {
-                setDrugLikenessData(mlData.drug_likeness);
-            }
-
-            const runtimeMs = Date.now() - startTime;
-            const confidence = mlData.confidence || 94.8;
-
-            setResultsMeta({
-                simulation_id: null,
-                confidence_score: confidence,
-                compute_cost: estimatedCost,
-                credits_remaining: (profile?.credits ?? 0) - estimatedCost,
-            });
-
-            // Save simulation record to the simulations table
-            const startedAt = new Date(startTime).toISOString();
-            const completedAt = new Date().toISOString();
-
-            try {
-                const { data: simRecord } = await supabase
-                    .from("simulations")
-                    .insert({
-                        user_id: user.id,
-                        molecule_id: molecule.id,
-                        status: "completed",
-                        config_json: {
-                            properties: selectedProps,
-                            temperature,
-                            pressure,
-                            solvent,
-                        },
-                        result_json: results,
-                        compute_cost: estimatedCost,
-                        confidence_score: confidence,
-                        started_at: startedAt,
-                        completed_at: completedAt,
-                    })
-                    .select("id")
-                    .single();
-
-                if (simRecord) {
-                    setResultsMeta((prev: Record<string, unknown>) => ({ ...prev, simulation_id: simRecord.id }));
-                }
-            } catch {
-                console.warn("Failed to save simulation — results still shown");
-            }
-
-            // Deduct credits (direct update — atomic per RLS)
-            try {
-                const newCredits = Math.max(0, (profile?.credits ?? 0) - estimatedCost);
-                const { error: creditErr } = await supabase
-                    .from("profiles")
-                    .update({ credits: newCredits })
-                    .eq("id", user.id);
-                if (creditErr) {
-                    console.warn("Credit deduction failed:", creditErr.message);
-                } else {
-                    await refreshProfile();
-                }
-            } catch {
-                console.warn("Credit deduction failed");
-            }
+            void refreshProfile();
 
         } catch (err) {
             haptic("error");

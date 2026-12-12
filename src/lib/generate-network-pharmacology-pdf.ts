@@ -1,5 +1,5 @@
 import jsPDF from "jspdf";
-import autoTable from "jspdf-autotable";
+import autoTable, { type UserOptions } from "jspdf-autotable";
 
 /* ─── Types ─── */
 interface TargetResult {
@@ -89,14 +89,18 @@ const C = {
 
 /* ─── Helpers ─── */
 
+function tableEndY(doc: jsPDF, fallback: number) {
+    return (doc as jsPDF & { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY ?? fallback;
+}
+
 function roundedRect(
     doc: jsPDF, x: number, y: number, w: number, h: number, r: number,
     fill: [number, number, number], opacity = 1
 ) {
     doc.setFillColor(fill[0], fill[1], fill[2]);
-    doc.setGState(new (doc as any).GState({ opacity }));
+    doc.setGState(doc.GState({ opacity }));
     doc.roundedRect(x, y, w, h, r, r, "F");
-    doc.setGState(new (doc as any).GState({ opacity: 1 }));
+    doc.setGState(doc.GState({ opacity: 1 }));
 }
 
 function addNewPage(doc: jsPDF, pageW: number, pageH: number): number {
@@ -359,7 +363,7 @@ export function generateNetworkPharmacologyPDF(data: NetworkPharmacologyReportDa
             theme: "grid",
         });
 
-        y = (doc as any).lastAutoTable.finalY + 6;
+        y = tableEndY(doc, y) + 6;
 
         if (data.targets.target_count > 25) {
             doc.setFontSize(6.5);
@@ -504,7 +508,7 @@ export function generateNetworkPharmacologyPDF(data: NetworkPharmacologyReportDa
             theme: "grid",
         });
 
-        y = (doc as any).lastAutoTable.finalY + 6;
+        y = tableEndY(doc, y) + 6;
 
         if (data.pathways.pathway_count > 20) {
             doc.setFontSize(6.5);
@@ -627,13 +631,13 @@ export function generateNetworkPharmacologyPDF(data: NetworkPharmacologyReportDa
         const topDiseases = diseasesForTable.slice(0, 20);
         const tblStartPage = doc.getCurrentPageInfo().pageNumber;
 
-        const useInferenceCols = hasInference && topDiseases.some((d: any) => d.composite_score != null);
+        const useInferenceCols = hasInference && topDiseases.some((d) => d.composite_score != null);
 
         const head = useInferenceCols
             ? [["#", "Disease", "Area", "Composite", "Network", "Domain", "Key Targets"]]
             : [["#", "Disease", "Therapeutic Area", "Score", "Associated Genes"]];
 
-        const body = topDiseases.map((d: any, i: number) => {
+        const body = topDiseases.map((d, i) => {
             if (useInferenceCols) {
                 return [
                     String(i + 1),
@@ -655,7 +659,7 @@ export function generateNetworkPharmacologyPDF(data: NetworkPharmacologyReportDa
             ];
         });
 
-        const colStyles: Record<number, any> = useInferenceCols
+        const colStyles: UserOptions["columnStyles"] = useInferenceCols
             ? {
                 0: { cellWidth: 7, halign: "center" },
                 1: { cellWidth: "auto", fontStyle: "bold" },
@@ -703,12 +707,12 @@ export function generateNetworkPharmacologyPDF(data: NetworkPharmacologyReportDa
             theme: "grid",
         });
 
-        y = (doc as any).lastAutoTable.finalY + 6;
+        y = tableEndY(doc, y) + 6;
 
         /* ── Suppressed diseases note ── */
         if (hasInference && (data.disease_inference!.suppressed_count ?? 0) > 0) {
             y = ensureSpace(doc, y, 12, pageW, pageH);
-            roundedRect(doc, mx, y, cw, 10, 2, [30, 20, 20] as any, 0.5);
+            roundedRect(doc, mx, y, cw, 10, 2, [30, 20, 20], 0.5);
             doc.setFontSize(6);
             doc.setFont("helvetica", "italic");
             doc.setTextColor(239, 68, 68);

@@ -38,40 +38,46 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             .select("*")
             .eq("id", userId)
             .single();
-        if (data) setProfile(data);
+        return data as Profile | null;
     };
 
     const refreshProfile = async () => {
-        if (user) await fetchProfile(user.id);
+        if (user) setProfile(await fetchProfile(user.id));
     };
 
     useEffect(() => {
-        const getSession = async () => {
-            const { data: { session: currentSession } } = await supabase.auth.getSession();
-            setSession(currentSession);
-            setUser(currentSession?.user ?? null);
-            if (currentSession?.user) {
-                await fetchProfile(currentSession.user.id);
-            }
-            setLoading(false);
-        };
-
-        getSession();
+        let profileRequest = 0;
+        let profileTimer: ReturnType<typeof setTimeout> | undefined;
 
         const { data: { subscription } } = supabase.auth.onAuthStateChange(
-            async (_event, newSession) => {
+            (_event, newSession) => {
+                const request = ++profileRequest;
+                clearTimeout(profileTimer);
                 setSession(newSession);
                 setUser(newSession?.user ?? null);
-                if (newSession?.user) {
-                    await fetchProfile(newSession.user.id);
-                } else {
+                if (!newSession) {
                     setProfile(null);
+                    setLoading(false);
+                    return;
                 }
-                setLoading(false);
+
+                // Supabase holds its auth lock while dispatching this callback.
+                profileTimer = setTimeout(async () => {
+                    try {
+                        const currentProfile = await fetchProfile(newSession.user.id);
+                        if (request === profileRequest) setProfile(currentProfile);
+                    } finally {
+                        if (request === profileRequest) setLoading(false);
+                    }
+                }, 0);
             }
         );
 
-        return () => subscription.unsubscribe();
+        return () => {
+            ++profileRequest;
+            clearTimeout(profileTimer);
+            subscription.unsubscribe();
+        };
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
@@ -98,7 +104,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     return (
         <AuthContext.Provider
-            value={{ user, session, profile, loading, signIn, signUp, signOut, refreshProfile }}
+            value={{
+                user, session, profile: profile?.id === user?.id ? profile : null,
+                loading, signIn, signUp, signOut, refreshProfile,
+            }}
         >
             {children}
         </AuthContext.Provider>

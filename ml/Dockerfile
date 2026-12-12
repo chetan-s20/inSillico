@@ -16,8 +16,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # Install Python packages into /install so we can copy them cleanly
 COPY requirements.prod.txt .
 RUN pip install --no-cache-dir --no-compile --prefix=/install \
-    -r requirements.prod.txt gunicorn \
-    && find /install -type d -name '__pycache__' -exec rm -rf {} + 2>/dev/null || true \
+    -r requirements.prod.txt gunicorn
+RUN find /install -type d -name '__pycache__' -exec rm -rf {} + 2>/dev/null || true \
     && find /install -type d -name 'tests'      -exec rm -rf {} + 2>/dev/null || true \
     && find /install -type d -name 'test'        -exec rm -rf {} + 2>/dev/null || true \
     && find /install -name '*.dist-info'         -exec rm -rf {} + 2>/dev/null || true \

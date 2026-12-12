@@ -157,7 +157,7 @@ interface DiseaseInference {
         viable_diseases?: string[];
         therapeutic_areas?: string[];
     };
-    filtered_targets: TargetResult[];
+    filtered_targets: Array<TargetResult & { posterior_confidence?: number }>;
 }
 interface FullAnalysisResult {
     smiles: string;
@@ -478,7 +478,7 @@ function NetworkPharmacologyInner() {
             if (timerRef.current) { clearInterval(timerRef.current); timerRef.current = null; }
             setAnalyzing(false);
         }
-    }, [selectedSmiles, resetPipeline]);
+    }, [selectedSmiles, selectedName, resetPipeline]);
 
     const handleMoleculeSelect = useCallback((smiles: string, name: string) => {
         setSelectedSmiles(smiles); setSelectedName(name); setResult(null); setError(null);
@@ -547,7 +547,7 @@ function NetworkPharmacologyInner() {
                     network_coherence: result.disease_inference.network_coherence,
                     target_summary: result.disease_inference.filtered_targets ? {
                         total: result.disease_inference.filtered_targets.length,
-                        high_confidence: result.disease_inference.filtered_targets.filter((t: any) => t.posterior_confidence >= 0.75).length,
+                        high_confidence: result.disease_inference.filtered_targets.filter((target) => (target.posterior_confidence ?? 0) >= 0.75).length,
                     } : undefined,
                     drug_validation: result.disease_inference.drug_validation,
                     ai_suggestion: result.disease_inference.ai_suggestion?.message,

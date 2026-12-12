@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useEffect, useCallback } from "react";
+import { useRef, useState, useEffect, useLayoutEffect, useCallback } from "react";
 import {
     MousePointer2, Eraser, Hexagon, Trash2, Maximize2, Pencil,
 } from "lucide-react";
@@ -171,11 +171,13 @@ export default function MoleculeDrawer({ onSmilesChange, onFormulaChange, onMWCh
     const bondStartRef = useRef(bondStart);
     const toolRef = useRef(tool);
     const elementRef = useRef(element);
-    atomsRef.current = atoms;
-    bondsRef.current = bonds;
-    bondStartRef.current = bondStart;
-    toolRef.current = tool;
-    elementRef.current = element;
+    useLayoutEffect(() => {
+        atomsRef.current = atoms;
+        bondsRef.current = bonds;
+        bondStartRef.current = bondStart;
+        toolRef.current = tool;
+        elementRef.current = element;
+    }, [atoms, bonds, bondStart, tool, element]);
 
     /* ── Hit detection ── */
     const findAtom = useCallback((x: number, y: number): DrawAtom | null => {

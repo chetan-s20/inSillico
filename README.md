@@ -208,7 +208,7 @@ Each step card transitions through `waiting → running → complete` with:
 ### 🔐 Authentication & Credit System
 - Supabase email/password auth with user profiles
 - **Credit-based simulation system** — each run costs credits based on selected properties
-- **Real-time credit deduction** — credits are deducted directly from the `profiles` table on simulation submission and the UI refreshes immediately
+- **Atomic credit deduction** — saving a completed simulation and deducting its credits happen in one database transaction
 - Protected routes — dashboard, simulations, molecules pages require login
 - **Row-Level Security (RLS)** — users can only access their own data
 
@@ -397,7 +397,7 @@ Create `.env.local` in the project root:
 ```env
 # Supabase
 NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=your-publishable-key
 
 # Groq AI (Reasoning Engine)
 GROQ_API_KEY=your-groq-api-key
@@ -421,24 +421,11 @@ RIVA_USE_SSL=true
 
 ### 3. Database Setup
 
-Your Supabase project needs these tables (with RLS enabled):
+In your Supabase dashboard, open **SQL Editor → New query**, paste the entire [supabase_setup.sql](supabase_setup.sql) file, and click **Run** once. Use the same Supabase project as your `.env.local`.
 
-```sql
--- User profiles with credits
-profiles (id UUID, full_name TEXT, role TEXT, credits INT, avatar_url TEXT)
+The script sets up `profiles`, `projects`, `molecules`, `simulations`, and `prediction_results`, including row-level security, signup profiles with 100 credits, and the simulation credit transaction. Running it again preserves existing rows and credit balances.
 
--- Research organization
-projects (id UUID, user_id UUID, name TEXT, description TEXT, created_at TIMESTAMPTZ)
-molecules (id UUID, user_id UUID, project_id UUID, name TEXT, smiles TEXT, formula TEXT, molecular_weight FLOAT)
-
--- Computation results
-simulations (id UUID, user_id UUID, molecule_id UUID, status TEXT, config_json JSONB, result_json JSONB, compute_cost INT)
-prediction_results (id UUID, smiles TEXT, molecule_name TEXT, formula TEXT, molecular_weight REAL,
-                    properties JSONB, toxicity_screening JSONB, confidence REAL, runtime_ms INT,
-                    status TEXT, created_at TIMESTAMPTZ)
-```
-
-> A ready-to-run migration script is included at `supabase_migration_prediction_results.sql`.
+If you previously ran the prediction-only migration, the script keeps its rows. Predictions with no recorded owner remain accessible to database administrators. The setup replaces the row-level security policies on the five application tables.
 
 ### 4. Run
 
@@ -519,7 +506,7 @@ Navigate to `/drug-intelligence` to analyze **compound drugs** — input a multi
 |--------|----------|-------------|
 | `POST` | `/api/predict` | Proxy to ML server with model type selection |
 | `POST` | `/api/predict/compare` | Ensemble vs legacy side-by-side comparison |
-| `POST` | `/api/predict/save` | Persist results to Supabase |
+| `POST` | `/api/predict/save` | Persist results to the signed-in user's Supabase account |
 | `POST` | `/api/descriptors` | Proxy to ML descriptors endpoint (mock fallback) |
 | `POST` | `/api/copilot` | AI Assistance chat with context-aware function calling |
 | `POST` | `/api/copilot/summary` | Short 2–3 sentence compound analysis |
@@ -950,12 +937,7 @@ InSilico uses a 3-service architecture deployed across free tiers:
 
 ### 1. Database — Supabase (already hosted)
 
-Your Supabase project is cloud-hosted. Run the migration to create the `prediction_results` table:
-
-```sql
--- Apply the migration in Supabase SQL Editor
--- File: supabase_migration_prediction_results.sql
-```
+Run the complete [supabase_setup.sql](supabase_setup.sql) file in the Supabase SQL Editor before deploying the application.
 
 ### 2. ML Backend — Render (Docker, Free Tier)
 
@@ -1013,7 +995,7 @@ docker run -p 10000:10000 --env-file ../.env.local -e LOW_MEMORY=1 insilico-ml
 | Key | Value | Scope |
 |---|---|---|
 | `NEXT_PUBLIC_SUPABASE_URL` | Your Supabase project URL | Browser + Server |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Your Supabase anon key | Browser + Server |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Your Supabase publishable key | Browser + Server |
 | `NEXT_PUBLIC_ML_BACKEND_URL` | `https://your-service.onrender.com` | Browser + Server |
 | `ML_BACKEND_URL` | `https://your-service.onrender.com` | Server only |
 | `GROQ_API_KEY` | Your Groq API key | Server only |

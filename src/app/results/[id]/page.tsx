@@ -75,7 +75,7 @@ function assessValue(key: string, value: number) {
 
 export default function ResultsPage({ params }: { params: Promise<{ id: string }> }) {
     const { id } = use(params);
-    const { user } = useAuth();
+    const { user, loading: authLoading } = useAuth();
     const router = useRouter();
     const supabase = createClient();
     const [sim, setSim] = useState<SimulationResult | null>(null);
@@ -101,12 +101,13 @@ export default function ResultsPage({ params }: { params: Promise<{ id: string }
     }, [id, router]);
 
     useEffect(() => {
+        if (authLoading) return;
         if (!user) {
             router.push("/auth/login");
             return;
         }
         fetchResult();
-    }, [user, router, fetchResult]);
+    }, [authLoading, user, router, fetchResult]);
 
     if (loading || !sim) {
         return (
@@ -124,11 +125,13 @@ export default function ResultsPage({ params }: { params: Promise<{ id: string }
     const confidence = typeof sim.confidence_score === "number" ? sim.confidence_score : 0;
 
     // Helper: extract numeric value from nested or flat format
-    const getVal = (obj: any, ...keys: string[]): number | null => {
-        if (obj == null) return null;
+    const getVal = (obj: unknown, ...keys: string[]): number | null => {
         if (typeof obj === "number") return obj;
+        if (!obj || typeof obj !== "object") return null;
+        const fields = obj as Record<string, unknown>;
         for (const k of keys) {
-            if (typeof obj[k] === "number") return obj[k];
+            const value = fields[k];
+            if (typeof value === "number") return value;
         }
         return null;
     };
@@ -178,12 +181,13 @@ export default function ResultsPage({ params }: { params: Promise<{ id: string }
     ];
 
     // Toxicity data — edge function returns nested: { herg_inhibition: { probability: 0.2 } }
-    const toxicity: any = result.toxicity || {};
-    const toxEntries = [
+    const toxicity = result.toxicity ?? {};
+    const toxicityRows = Array.isArray(toxicity) ? toxicity : [
         { name: "hERG Inhibition", probability: getVal(toxicity.herg_inhibition, "probability") ?? 0 },
         { name: "Ames Mutagenicity", probability: getVal(toxicity.ames_mutagenicity, "probability") ?? 0 },
         { name: "Hepatotoxicity", probability: getVal(toxicity.hepatotoxicity, "probability") ?? 0 },
-    ].map((t) => ({ ...t, ...riskLabel(t.probability) }));
+    ];
+    const toxEntries = toxicityRows.map((t) => ({ ...t, ...riskLabel(t.probability) }));
 
     return (
         <div className="page-container">

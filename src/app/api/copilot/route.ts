@@ -5,7 +5,6 @@
  * POST /api/copilot
  * Body: {
  *   messages: { role: "user" | "assistant", content: string }[],
- *   userId?: string,
  *   voiceMode?: boolean,
  *   stream?: boolean,
  *   projectId?: string
@@ -24,6 +23,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getGroqClient, type GroqMessage, type GroqStreamChunk } from "@/lib/groq-client";
 import { retrieveUserContext, formatContextForPrompt } from "@/lib/rag-context";
+import { createClient } from "@/lib/supabase/server";
 import { TOOL_DEFINITIONS, executeToolCall } from "@/lib/tool-definitions";
 
 /* ─── System Prompt ─── */
@@ -148,7 +148,6 @@ export async function POST(req: NextRequest) {
         const body = await req.json();
         const {
             messages,
-            userId,
             voiceMode = false,
             stream = false,
         } = body;
@@ -162,14 +161,16 @@ export async function POST(req: NextRequest) {
 
         // ── Step 1: Retrieve user context (RAG) ──
         let contextBlock = "";
-        if (userId) {
-            try {
-                const userContext = await retrieveUserContext(userId);
+        try {
+            const supabase = await createClient();
+            const { data: { user } } = await supabase.auth.getUser();
+            if (user) {
+                const userContext = await retrieveUserContext(supabase, user.id);
                 contextBlock = formatContextForPrompt(userContext);
-            } catch (e) {
-                console.error("[Copilot] RAG context error:", e);
-                contextBlock = "User context could not be retrieved.";
             }
+        } catch (e) {
+            console.error("[Copilot] RAG context error:", e);
+            contextBlock = "User context could not be retrieved.";
         }
 
         // ── Step 2: Build system prompt ──

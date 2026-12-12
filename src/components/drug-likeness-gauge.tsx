@@ -263,7 +263,7 @@ export default function DrugLikenessGauge({ data }: { data: DrugLikenessData }) 
             }
         }
         return parts.join(" · ");
-    }, [lipinski, veber, pains]);
+    }, [lipinski, veber, pains, score]);
 
     const [activeSection, setActiveSection] = useState<"lipinski" | "veber" | "pains">("lipinski");
 
